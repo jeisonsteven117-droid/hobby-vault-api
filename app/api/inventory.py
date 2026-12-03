@@ -53,37 +53,57 @@ def get_inventory_alert_service(
 
 @router.post(
     "",
-    response_model=InventoryResponse,
     status_code=status.HTTP_201_CREATED,
-    summary="Register initial inventory for a product in a location",
+    summary="Registrar inventario inicial de un producto en una ubicación (HU-003)",
     description=(
-        "Registers the initial quantity of a product in a store or warehouse. "
-        "Later adjustments are out of scope (HU-025)."
+        "Registra la cantidad inicial (>= 0) de un producto en una bodega o tienda. "
+        "Para ajustes posteriores usar POST /api/v1/inventory/adjustments (HU-025)."
     ),
     responses={
-        400: {
-            "model": ErrorResponse,
-            "description": "Missing, malformed or out-of-range data (e.g. invalid quantity)",
+        201: {
+            "description": "CA1 - Inventario inicial registrado exitosamente.",
             "content": {
                 "application/json": {
                     "example": {
-                        "mensaje": "La cantidad es inválida: debe ser un número entero mayor o igual a 0"
+                        "success": True,
+                        "message": "Inventario inicial registrado exitosamente.",
+                        "data": {"product_id": 1, "location_id": 1, "quantity": 25},
+                    }
+                }
+            },
+        },
+        400: {
+            "description": "CA3 - Cantidad inválida (negativa o no entera).",
+            "content": {
+                "application/json": {
+                    "example": {
+                        "success": False,
+                        "message": "La cantidad es inválida: debe ser un número entero mayor o igual a 0.",
+                        "data": [],
                     }
                 }
             },
         },
         404: {
-            "model": ErrorResponse,
-            "description": "Product or location does not exist",
-            "content": {"application/json": {"example": {"mensaje": "El producto no existe"}}},
-        },
-        409: {
-            "model": ErrorResponse,
-            "description": "Inventory already registered for this product and location",
+            "description": "CA4 - Producto o ubicación inexistente.",
             "content": {
                 "application/json": {
                     "example": {
-                        "mensaje": "Ya existe inventario para este producto en la ubicación; use el ajuste de inventario (HU-025)"
+                        "success": False,
+                        "message": "El producto no existe.",
+                        "data": [],
+                    }
+                }
+            },
+        },
+        409: {
+            "description": "CA2 - Ya existe inventario para este producto y ubicación.",
+            "content": {
+                "application/json": {
+                    "example": {
+                        "success": False,
+                        "message": "Ya existe inventario para este producto en la ubicación; use el ajuste de inventario (HU-025).",
+                        "data": [],
                     }
                 }
             },
@@ -93,13 +113,17 @@ def get_inventory_alert_service(
 def register_initial_inventory(
     payload: InventoryCreate,
     service: InventoryService = Depends(get_inventory_service),
-) -> InventoryResponse:
-    return service.register_initial_inventory(payload)
+):
+    resultado = service.register_initial_inventory(payload)
+    return {
+        "success": True,
+        "message": "Inventario inicial registrado exitosamente.",
+        "data": resultado.model_dump(),
+    }
 
 
 @router.post(
     "/adjustments",
-    response_model=InventoryAdjustmentResponse,
     status_code=status.HTTP_200_OK,
     summary="Ajustar inventario de un producto en una ubicación (HU-025)",
     description=(
@@ -108,38 +132,49 @@ def register_initial_inventory(
     ),
     responses={
         200: {
-            "model": InventoryAdjustmentResponse,
-            "description": "Ajuste aplicado y movimiento registrado (CA1).",
-        },
-        400: {
-            "model": ErrorResponse,
-            "description": "Motivo faltante/inválido o cantidad inválida (CA2).",
+            "description": "CA1 - Ajuste aplicado y movimiento registrado.",
             "content": {
                 "application/json": {
                     "example": {
-                        "mensaje": "El motivo es obligatorio y debe ser uno de: entrada, salida, conteo físico o pérdida."
+                        "success": True,
+                        "message": "Ajuste de inventario aplicado exitosamente.",
+                        "data": {"product_id": 2, "location_id": 1, "quantity": 25},
+                    }
+                }
+            },
+        },
+        400: {
+            "description": "CA2 - Motivo faltante/inválido o cantidad inválida.",
+            "content": {
+                "application/json": {
+                    "example": {
+                        "success": False,
+                        "message": "El motivo es obligatorio y debe ser uno de: entrada, salida, conteo físico o pérdida.",
+                        "data": [],
                     }
                 }
             },
         },
         404: {
-            "model": ErrorResponse,
             "description": "Producto, ubicación o inventario no encontrado.",
             "content": {
                 "application/json": {
                     "example": {
-                        "mensaje": "No existe inventario registrado para este producto en la ubicación."
+                        "success": False,
+                        "message": "No existe inventario registrado para este producto en la ubicación.",
+                        "data": [],
                     }
                 }
             },
         },
         409: {
-            "model": ErrorResponse,
-            "description": "Conflicto con RN-01: el ajuste dejaría saldo negativo (CA3).",
+            "description": "CA3 - Conflicto con RN-01: el ajuste dejaría saldo negativo.",
             "content": {
                 "application/json": {
                     "example": {
-                        "mensaje": "Ajuste rechazado (RN-01): el inventario no puede quedar negativo. Cantidad actual: 50."
+                        "success": False,
+                        "message": "Ajuste rechazado (RN-01): el inventario no puede quedar negativo. Cantidad actual: 50.",
+                        "data": [],
                     }
                 }
             },
@@ -149,13 +184,17 @@ def register_initial_inventory(
 def adjust_inventory(
     payload: InventoryAdjustmentCreate,
     service: InventoryService = Depends(get_inventory_service),
-) -> InventoryAdjustmentResponse:
-    return service.adjust_inventory(payload)
+):
+    resultado = service.adjust_inventory(payload)
+    return {
+        "success": True,
+        "message": "Ajuste de inventario aplicado exitosamente.",
+        "data": resultado.model_dump(),
+    }
 
 
 @router.put(
     "/products/{product_id}/min-stock",
-    response_model=MinStockConfigResponse,
     status_code=status.HTTP_200_OK,
     summary="Configurar stock mínimo de un producto (HU-026)",
     description=(
@@ -164,26 +203,38 @@ def adjust_inventory(
     ),
     responses={
         200: {
-            "model": MinStockConfigResponse,
             "description": "Stock mínimo configurado exitosamente.",
+            "content": {
+                "application/json": {
+                    "example": {
+                        "success": True,
+                        "message": "Stock mínimo configurado exitosamente.",
+                        "data": {"product_id": 1, "min_stock": 10},
+                    }
+                }
+            },
         },
         400: {
-            "model": ErrorResponse,
             "description": "Stock mínimo inválido (negativo o no entero).",
             "content": {
                 "application/json": {
                     "example": {
-                        "mensaje": "El stock mínimo es inválido: debe ser un entero mayor o igual a 0."
+                        "success": False,
+                        "message": "El stock mínimo es inválido: debe ser un entero mayor o igual a 0.",
+                        "data": [],
                     }
                 }
             },
         },
         404: {
-            "model": ErrorResponse,
             "description": "El producto no existe.",
             "content": {
                 "application/json": {
-                    "example": {"mensaje": "El producto no existe."}
+                    "example": {
+                        "success": False,
+                        "message": "El producto no existe.",
+                        "data": [],
+                    }
                 }
             },
         },
@@ -193,13 +244,17 @@ def configure_product_min_stock(
     product_id: int,
     payload: MinStockConfigRequest,
     service: InventoryAlertService = Depends(get_inventory_alert_service),
-) -> MinStockConfigResponse:
-    return service.configure_min_stock(product_id, payload.min_stock)
+):
+    resultado = service.configure_min_stock(product_id, payload.min_stock)
+    return {
+        "success": True,
+        "message": "Stock mínimo configurado exitosamente.",
+        "data": resultado.model_dump(),
+    }
 
 
 @router.post(
     "/alerts/check",
-    response_model=AlertCheckResultResponse,
     status_code=status.HTTP_200_OK,
     summary="Ejecutar revisión de alertas de inventario bajo (HU-026)",
     description=(
@@ -209,7 +264,6 @@ def configure_product_min_stock(
     ),
     responses={
         200: {
-            "model": AlertCheckResultResponse,
             "description": "Resultado de la revisión de inventario bajo (CA1-CA4).",
         },
     },
@@ -220,19 +274,22 @@ def check_low_stock_alerts(
         description="Si es true, fuerza la revisión sin esperar 60 minutos.",
     ),
     service: InventoryAlertService = Depends(get_inventory_alert_service),
-) -> AlertCheckResultResponse:
-    return service.check_low_stock(force=force)
+):
+    resultado = service.check_low_stock(force=force)
+    return {
+        "success": True,
+        "message": "Revisión de alertas de inventario ejecutada exitosamente.",
+        "data": resultado.model_dump(),
+    }
 
 
 @router.get(
     "/alerts",
-    response_model=list[LowStockAlertResponse],
     status_code=status.HTTP_200_OK,
     summary="Consultar alertas de inventario bajo (HU-026)",
     description="Lista las alertas de inventario bajo generadas para revisión del administrador.",
     responses={
         200: {
-            "model": list[LowStockAlertResponse],
             "description": "Listado de alertas (puede ser vacío si no hay alertas).",
         },
     },
@@ -243,5 +300,10 @@ def list_low_stock_alerts(
         description="Filtro opcional por estado de la alerta (ej. 'pendiente').",
     ),
     service: InventoryAlertService = Depends(get_inventory_alert_service),
-) -> list[LowStockAlertResponse]:
-    return service.list_alerts(status=estado)
+):
+    alertas = service.list_alerts(status=estado)
+    return {
+        "success": True,
+        "message": "Alertas de inventario consultadas exitosamente.",
+        "data": [a.model_dump() for a in alertas],
+    }

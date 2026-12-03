@@ -113,8 +113,9 @@ def test_endpoint_ajuste_inventario_flujo_completo():
     )
     assert resp_ok.status_code == 200
     body_ok = resp_ok.json()
-    assert body_ok["quantity"] >= 25
-    assert body_ok["movement"]["reason"] == "entrada"
+    assert body_ok["success"] is True
+    assert body_ok["data"]["quantity"] >= 25
+    assert body_ok["data"]["movement"]["reason"] == "entrada"
 
     # CA2: motivo vacío -> 400
     resp_400 = client.post(

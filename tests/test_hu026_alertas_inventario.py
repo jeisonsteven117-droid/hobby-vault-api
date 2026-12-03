@@ -111,14 +111,17 @@ def test_endpoints_alertas_inventario_flujo_completo():
     # Configurar mínimo para producto 1 -> 200
     resp_cfg = client.put("/api/v1/inventory/products/1/min-stock", json={"min_stock": 100})
     assert resp_cfg.status_code == 200
-    assert resp_cfg.json()["min_stock"] == 100
+    assert resp_cfg.json()["success"] is True
+    assert resp_cfg.json()["data"]["min_stock"] == 100
 
     # Ejecutar revisión forzada -> 200
     resp_check = client.post("/api/v1/inventory/alerts/check?force=true")
     assert resp_check.status_code == 200
-    assert resp_check.json()["executed"] is True
+    assert resp_check.json()["success"] is True
+    assert resp_check.json()["data"]["executed"] is True
 
     # Consultar alertas -> 200
     resp_list = client.get("/api/v1/inventory/alerts?estado=pendiente")
     assert resp_list.status_code == 200
-    assert isinstance(resp_list.json(), list)
+    assert resp_list.json()["success"] is True
+    assert isinstance(resp_list.json()["data"], list)

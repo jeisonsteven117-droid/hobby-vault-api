@@ -110,7 +110,6 @@ def register_sale(
 
 @router.post(
     "/sales/{sale_id}/discounts",
-    response_model=SaleDiscountResponse,
     status_code=status.HTTP_200_OK,
     summary="Aplicar descuento a una venta de mostrador (HU-031: FUN-4.2.3)",
     description=(
@@ -154,13 +153,17 @@ def apply_discount_to_sale(
     sale_id: Annotated[int, Path(gt=0, description="ID de la venta de mostrador.")],
     payload: ApplyDiscountRequest,
     service: Annotated[PosService, Depends(get_pos_service)],
-) -> SaleDiscountResponse:
-    return service.apply_discount(sale_id, payload)
+):
+    resultado = service.apply_discount(sale_id, payload)
+    return {
+        "success": True,
+        "message": "Descuento aplicado exitosamente a la venta.",
+        "data": resultado.model_dump(),
+    }
 
 
 @router.post(
     "/cash-registers/{cash_register_id}/close",
-    response_model=CashRegisterClosingResponse,
     status_code=status.HTTP_201_CREATED,
     summary="Realizar cierre de caja del turno (HU-032: FUN-4.2.4)",
     description=(
@@ -170,25 +173,38 @@ def apply_discount_to_sale(
     ),
     responses={
         201: {
-            "model": CashRegisterClosingResponse,
-            "description": "Cierre de caja registrado exitosamente (CA1-CA3).",
+            "description": "CA1-CA3 - Cierre de caja registrado exitosamente.",
+            "content": {
+                "application/json": {
+                    "example": {
+                        "success": True,
+                        "message": "Cierre de caja registrado correctamente.",
+                        "data": {
+                            "cash_register_id": 1,
+                            "totals_by_payment_method": {"efectivo": 5000.0},
+                            "general_total": 5000.0,
+                            "status": "cerrada",
+                        },
+                    }
+                }
+            },
         },
         404: {
-            "model": ErrorResponse,
             "description": "La caja indicada no existe.",
             "content": {
                 "application/json": {
-                    "example": {"mensaje": "La caja 99 no existe."}
+                    "example": {"success": False, "message": "La caja 99 no existe.", "data": []}
                 }
             },
         },
         409: {
-            "model": ErrorResponse,
-            "description": "No hay una caja abierta para realizar el cierre (CA4).",
+            "description": "CA4 - No hay una caja abierta para realizar el cierre.",
             "content": {
                 "application/json": {
                     "example": {
-                        "mensaje": "No hay una caja abierta para realizar el cierre."
+                        "success": False,
+                        "message": "No hay una caja abierta para realizar el cierre.",
+                        "data": [],
                     }
                 }
             },
@@ -200,5 +216,10 @@ def close_cash_register(
         int, Path(gt=0, description="ID de la caja abierta a cerrar.")
     ],
     service: Annotated[PosService, Depends(get_pos_service)],
-) -> CashRegisterClosingResponse:
-    return service.close_cash_register(cash_register_id)
+):
+    cierre = service.close_cash_register(cash_register_id)
+    return {
+        "success": True,
+        "message": cierre.mensaje,
+        "data": cierre.model_dump(),
+    }

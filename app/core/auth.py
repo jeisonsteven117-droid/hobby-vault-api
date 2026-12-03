@@ -1,22 +1,27 @@
 # app/core/auth.py
 from typing import Optional
-from fastapi import Header, Depends, status
+from fastapi import Depends, Header, Security, status
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from app.core.errors import ReglaNegocioError
 
+_bearer_scheme = HTTPBearer(auto_error=False)
 
-def get_current_client_id(authorization: Optional[str] = Header(None)) -> int:
+
+def get_current_client_id(
+    credentials: Optional[HTTPAuthorizationCredentials] = Security(_bearer_scheme),
+) -> int:
     """
-    Dependencia de autenticación simulada para extraer el ID del cliente desde el token.
-    Formato esperado en Swagger/Headers: 'Bearer client-1' (donde 1 es el ID del cliente).
-    Si el header falta, está vacío o tiene formato inválido, lanza HTTP 401.
+    Dependencia de autenticación Bearer compatible con Swagger UI (OpenAPI 3.0 HTTPBearer).
+    Formato esperado en Authorize/Headers: 'client-1' (Swagger antepone 'Bearer ').
+    Si el token falta, está vacío o tiene formato inválido, lanza HTTP 401.
     """
-    if not authorization or not authorization.startswith("Bearer "):
+    if not credentials or credentials.scheme.lower() != "bearer":
         raise ReglaNegocioError(
             "Usuario no autenticado: token ausente o formato inválido.",
             status_code=status.HTTP_401_UNAUTHORIZED
         )
 
-    token = authorization.replace("Bearer ", "").strip()
+    token = (credentials.credentials or "").strip()
     if not token:
         raise ReglaNegocioError(
             "Usuario no autenticado: token vacío o vencido.",

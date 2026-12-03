@@ -124,9 +124,10 @@ def test_endpoint_cierre_caja_flujo_completo():
         resp_close = client.post("/api/v1/pos/cash-registers/1/close")
         assert resp_close.status_code == 201
         body = resp_close.json()
-        assert body["totals_by_payment_method"] == {"transferencia": 5000.0}
-        assert body["general_total"] == 5000.0
-        assert body["status"] == "cerrada"
+        assert body["success"] is True
+        assert body["data"]["totals_by_payment_method"] == {"transferencia": 5000.0}
+        assert body["data"]["general_total"] == 5000.0
+        assert body["data"]["status"] == "cerrada"
 
         # Intentar cerrar de nuevo -> 409 (CA4)
         resp_409 = client.post("/api/v1/pos/cash-registers/1/close")
